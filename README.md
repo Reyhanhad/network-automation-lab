@@ -62,18 +62,29 @@ bash scripts/lab.sh down
 
 ## Cara memahami drift
 
-File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca `show running-config` pada setiap router dan membandingkan alamat interface, router ID, dan network OSPF dengan file tersebut. Skrip juga memeriksa dua tetangga OSPF berstatus Full per router dan ping ke loopback router lain. Exit code `0` berarti semua pemeriksaan lolos; `1` berarti ada drift atau jaringan tidak sehat.
+File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca `show running-config` pada setiap router dan membandingkan alamat interface, router ID, dan network OSPF dengan file tersebut. Skrip juga memeriksa dua tetangga OSPF berstatus Full per router dan ping ke loopback router lain.
+
+| Status | Artinya |
+| --- | --- |
+| `HEALTHY` | Konfigurasi sesuai, dua tetangga Full, dan semua loopback terjangkau. |
+| `DEGRADED` | Konfigurasi sesuai dan loopback masih terjangkau, tetapi jumlah tetangga Full tidak sesuai. Redundansi berkurang. |
+| `DRIFT` | Konfigurasi aktif berbeda dari file sumber, tetapi loopback lain masih terjangkau. |
+| `OUTAGE` | Setidaknya satu loopback lain tidak terjangkau; detail konfigurasi tetap ditampilkan bila ada drift. |
+| `ERROR` | Skrip tidak berhasil membaca router; status jaringan belum dapat disimpulkan. |
+
+Exit code `0` berarti semuanya `HEALTHY`, `1` berarti ada `DEGRADED`, `DRIFT`, atau `OUTAGE`, dan `2` berarti pemeriksaan gagal membaca setidaknya satu router.
 
 ### Latihan: buat drift dan pulihkan
 
 Jalankan dari direktori proyek setelah lab hidup:
 
 ```bash
-python3 scripts/detect_drift.py           # awal: ketiga router OK
+python3 scripts/detect_drift.py           # awal: ketiga router HEALTHY
 bash scripts/drift_demo.sh inject         # hapus pengumuman loopback r3 dari running-config
-python3 scripts/detect_drift.py           # kini harus ada FAIL pada r3
+python3 scripts/detect_drift.py           # r3 DRIFT; r1/r2 OUTAGE setelah rute ditarik
 bash scripts/drift_demo.sh restore        # pasang kembali pengumumannya
-python3 scripts/detect_drift.py           # kembali OK
+sleep 3                                  # beri waktu OSPF menyebarkan rute kembali
+python3 scripts/detect_drift.py           # kembali HEALTHY
 ```
 
 `inject` menjalankan `no network 10.255.0.3/32 area 0` di proses OSPF router `r3`. File `configs/r3.conf` tidak berubah, sehingga selisih antara file Git dan running-config bisa dideteksi. Dua tetangga OSPF tetap bisa Full karena kabel antarrouter tidak diubah; setelah OSPF menyebarkan perubahan, rute menuju loopback `r3` bisa hilang dari `r1` dan `r2`. `restore` mengembalikan network itu pada running-config. Perubahan latihan ini tidak disimpan dengan `write memory`, dan `enforce-startup-config` membuat deployment baru memakai file sumber. Gunakan latihan ini hanya pada lab.
@@ -88,12 +99,14 @@ bash scripts/failover_demo.sh down
 sleep 3
 docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
 docker exec clab-netdrift-r1 ping -c 1 -W 2 10.255.0.3
+python3 scripts/detect_drift.py
 bash scripts/failover_demo.sh restore
 sleep 45
 docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
+python3 scripts/detect_drift.py
 ```
 
-Saat link langsung putus dan OSPF selesai menghitung ulang, `r1` harus menggunakan `eth1` menuju `r2` (`10.0.12.2`), lalu `r2` meneruskan paket ke `r3`. Ping seharusnya tetap berhasil. `detect_drift.py` akan melaporkan tetangga OSPF kurang dari dua selama link putus; itu gangguan topologi, bukan perubahan konfigurasi FRR. Selalu jalankan `restore` untuk menyalakan link kembali. Setelah `restore`, OSPF dapat memerlukan sekitar 40 detik untuk membentuk adjacency Full dan kembali memilih jalur langsung lewat `eth2`.
+Saat link langsung putus dan OSPF selesai menghitung ulang, `r1` harus menggunakan `eth1` menuju `r2` (`10.0.12.2`), lalu `r2` meneruskan paket ke `r3`. Ping seharusnya tetap berhasil. `detect_drift.py` akan menunjukkan `DEGRADED` untuk router yang kehilangan tetangga Full; itu gangguan topologi, bukan perubahan konfigurasi FRR. Selalu jalankan `restore` untuk menyalakan link kembali. Setelah `restore`, OSPF dapat memerlukan sekitar 40 detik untuk membentuk adjacency Full dan kembali memilih jalur langsung lewat `eth2`.
 
 ## Batasan
 
