@@ -40,6 +40,13 @@ def read_router(router: str) -> tuple[dict[str, ipaddress.IPv4Interface], ipaddr
         commands = config[f"interface {interface}"]
         addresses[interface] = ipaddress.IPv4Interface(one(commands, "ip address ", context))
         require(("ip ospf passive" in commands) == (interface == "lo"), f"{context}: pengaturan OSPF passive salah")
+        costs = [line for line in commands if line.startswith("ip ospf cost ")]
+        require(len(costs) <= 1, f"{context}: hanya boleh ada satu biaya OSPF")
+        if costs:
+            require(interface != "lo", f"{context}: biaya OSPF eksplisit hanya untuk link antarrouter")
+            match = re.fullmatch(r"ip ospf cost ([0-9]+)", costs[0])
+            require(match is not None and 1 <= int(match.group(1)) <= 65535,
+                    f"{context}: biaya OSPF harus bilangan bulat 1-65535")
 
     require(addresses["lo"].network.prefixlen == 32, f"{router}: loopback harus /32")
     ospf = config.get("router ospf", [])
