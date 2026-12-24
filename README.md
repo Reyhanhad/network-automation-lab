@@ -89,6 +89,21 @@ python3 scripts/detect_drift.py           # kembali HEALTHY
 
 `inject` menjalankan `no network 10.255.0.3/32 area 0` di proses OSPF router `r3`. File `configs/r3.conf` tidak berubah, sehingga selisih antara file Git dan running-config bisa dideteksi. Dua tetangga OSPF tetap bisa Full karena kabel antarrouter tidak diubah; setelah OSPF menyebarkan perubahan, rute menuju loopback `r3` bisa hilang dari `r1` dan `r2`. `restore` mengembalikan network itu pada running-config. Perubahan latihan ini tidak disimpan dengan `write memory`, dan `enforce-startup-config` membuat deployment baru memakai file sumber. Gunakan latihan ini hanya pada lab.
 
+### Latihan: pulihkan drift dari file sumber
+
+`reconcile_ospf.py` membaca network OSPF yang diinginkan dari `configs/*.conf`, lalu membandingkannya dengan konfigurasi aktif. Jalankan tanpa `--apply` untuk melihat rencana. Skrip hanya menambahkan network OSPF yang hilang; bila ada network tambahan atau perintah lain yang diperiksa lab berbeda, skrip berhenti untuk pemeriksaan manual.
+
+```bash
+bash scripts/drift_demo.sh inject
+python3 scripts/detect_drift.py
+python3 scripts/reconcile_ospf.py --router r3
+python3 scripts/reconcile_ospf.py --router r3 --apply
+sleep 3
+python3 scripts/detect_drift.py
+```
+
+Contoh rencana pada `r3` adalah `+ network 10.255.0.3/32 area 0.0.0.0`. Angka area `0` di file dan `0.0.0.0` di output FRR berarti area OSPF yang sama. Penerapan hanya mengubah running-config di router lab, tidak mengubah file sumber dan tidak menjalankan `write memory`.
+
 ### Latihan: pindah ke jalur cadangan
 
 Sebelum gangguan, `r1` mencapai loopback `r3` langsung lewat `eth2` menuju `10.0.31.1`. Matikan interface `eth2` pada `r1` untuk mensimulasikan putusnya link langsung:
