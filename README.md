@@ -80,6 +80,18 @@ File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca 
 
 Exit code `0` berarti semuanya `HEALTHY`, `1` berarti ada `DEGRADED`, `DRIFT`, atau `OUTAGE`, dan `2` berarti pemeriksaan gagal membaca setidaknya satu router.
 
+### Simpan bukti sebelum memperbaiki drift
+
+Saat lab hidup, simpan `running-config` ketiga router sebelum menjalankan pemulihan:
+
+```bash
+python3 scripts/snapshot_configs.py
+```
+
+Skrip membaca semua router lebih dulu. Jika satu router tidak bisa dibaca, snapshot tidak dibuat. Hasil disimpan dalam direktori baru `.snapshots/<waktu-UTC>/` sebagai `r1.conf`, `r2.conf`, dan `r3.conf`. Direktori `.snapshots/` diabaikan oleh Git; konfigurasi aktif dapat memuat informasi sensitif, jadi jangan tambahkan hasilnya ke commit. Skrip ini hanya membaca router dan membuat berkas lokal. Ia tidak mengubah konfigurasi FRR.
+
+Contoh saat latihan drift: jalankan `bash scripts/drift_demo.sh inject`, lalu `python3 scripts/snapshot_configs.py` sebelum `reconcile_ospf.py --apply`. Direktori snapshot yang dicetak bisa dipakai untuk melihat pengumuman OSPF yang hilang setelah router dipulihkan.
+
 ## Pemeriksaan konfigurasi di CI
 
 Workflow GitHub Actions di `.github/workflows/validate.yml` berjalan pada pull request, push ke `main`, dan pemicu manual. Workflow memakai Python dan PyYAML untuk membaca `topology.clab.yml` serta `configs/*.conf`. Ia memastikan setiap router memakai file startup yang tepat, alamat kedua ujung link berada dalam subnet `/30` yang sama, alamat link dan loopback unik, loopback pasif, router ID OSPF unik, serta network OSPF tepat mencakup subnet interface. Workflow hanya meminta izin baca repository.
