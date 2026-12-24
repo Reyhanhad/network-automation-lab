@@ -218,6 +218,20 @@ python3 scripts/detect_drift.py
 
 Saat link langsung putus dan OSPF selesai menghitung ulang, `r1` harus menggunakan `eth1` menuju `r2` (`10.0.12.2`), lalu `r2` meneruskan paket ke `r3`. Ping seharusnya tetap berhasil. `detect_drift.py` akan menunjukkan `DEGRADED` untuk router yang kehilangan tetangga Full; itu gangguan topologi, bukan perubahan konfigurasi FRR. Selalu jalankan `restore` untuk menyalakan link kembali. Setelah `restore`, OSPF dapat memerlukan sekitar 40 detik untuk membentuk adjacency Full dan kembali memilih jalur langsung lewat `eth2`.
 
+Untuk memeriksa next hop dan ping sekaligus, gunakan skrip pemeriksa rute. Saat semua link aktif, r1 harus memakai r3 langsung:
+
+```bash
+python3 scripts/verify_route.py --router r1 --destination 10.255.0.3 --next-hop 10.0.31.1 --interface eth2
+```
+
+Saat link langsung dimatikan dan OSPF sudah konvergen, jalur cadangan seharusnya melalui r2:
+
+```bash
+python3 scripts/verify_route.py --router r1 --destination 10.255.0.3 --next-hop 10.0.12.2 --interface eth1
+```
+
+Exit code `0` berarti next hop/interface cocok dan ping berhasil, `1` berarti route atau ping tidak sesuai harapan, dan `2` berarti pemeriksaan tidak dapat dijalankan.
+
 ## Batasan
 
 Ini lab lokal. Pemeriksaan konfigurasi hanya mencakup perintah yang berkaitan dengan IP interface, router ID, dan network OSPF; ia belum menjadi pembanding penuh seluruh konfigurasi FRR. Ping hanya membuktikan konektivitas IPv4 antarloopback pada saat pemeriksaan.
