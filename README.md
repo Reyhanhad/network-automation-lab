@@ -104,6 +104,20 @@ python3 scripts/detect_drift.py
 
 Contoh rencana pada `r3` adalah `+ network 10.255.0.3/32 area 0.0.0.0`. Angka area `0` di file dan `0.0.0.0` di output FRR berarti area OSPF yang sama. Penerapan hanya mengubah running-config di router lab, tidak mengubah file sumber dan tidak menjalankan `write memory`.
 
+### Latihan: pengaman saat ada network OSPF tambahan
+
+Tambahkan network dokumentasi `198.51.100.0/24` pada proses OSPF r3. Tidak ada interface lab di subnet ini, jadi latihan ini tidak seharusnya memutus koneksi. Skrip pemulihan akan menampilkan selisih, lalu menolak `--apply` karena menghapus network yang tidak dikenal memerlukan peninjauan manusia.
+
+```bash
+bash scripts/drift_demo.sh extra-inject
+python3 scripts/detect_drift.py
+python3 scripts/reconcile_ospf.py --router r3 --apply  # exit code 1 memang diharapkan
+bash scripts/drift_demo.sh extra-restore
+python3 scripts/detect_drift.py
+```
+
+Saat network tambahan aktif, r3 seharusnya `DRIFT` walaupun ping antarloopback tetap berhasil. Setelah `extra-restore`, semua router seharusnya kembali `HEALTHY`.
+
 ### Latihan: pindah ke jalur cadangan
 
 Sebelum gangguan, `r1` mencapai loopback `r3` langsung lewat `eth2` menuju `10.0.31.1`. Matikan interface `eth2` pada `r1` untuk mensimulasikan putusnya link langsung:
