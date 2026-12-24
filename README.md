@@ -132,11 +132,11 @@ gh pr create --base main --head docs/perjelas-panduan --fill
 
 `git` menyimpan dan mengirim commit; `gh` adalah GitHub CLI yang membuat PR. Ganti nama branch, file pada `git add`, dan pesan commit sesuai perubahan sebenarnya. Perintah `gh pr create --fill` membutuhkan setidaknya satu commit di branch yang belum ada di `main`; branch kosong tidak bisa dijadikan PR. Setelah pemeriksaan `validate` hijau, PR dapat ditinjau dan digabungkan. Jika pemeriksaan gagal, perbaiki file di branch yang sama, commit, lalu push lagi.
 
-### Latihan: perubahan biaya OSPF melalui PR
+### Latihan: perubahan biaya OSPF dan rollback melalui PR
 
-Perubahan pada `configs/r1.conf` menambahkan `ip ospf cost 30` di `r1:eth2`, yaitu link langsung dari r1 ke r3. Sebelum perubahan, r1 memilih rute langsung ke loopback r3. Dengan biaya 30 pada sisi r1, jalur melalui r2 dapat menjadi lebih murah. Biaya ini berlaku untuk arah keluar dari r1; r3 masih bisa memilih jalur langsung menuju r1.
+[PR #5](https://github.com/Reyhanhad/network-automation-lab/pull/5) menambahkan `ip ospf cost 30` di `r1:eth2`, yaitu link langsung dari r1 ke r3. Setelah diterapkan, rute r1 ke loopback r3 berpindah dari `eth2` ke `eth1` melalui r2 (`10.0.12.2`), dengan metric 20. Biaya ini berlaku untuk arah keluar dari r1; r3 masih bisa memilih jalur langsung menuju r1. PR rollback berikutnya menghapus biaya eksplisit itu dari file sumber agar r1 kembali memakai biaya otomatis.
 
-Setelah PR perubahan ini lulus CI dan digabungkan, jalankan dari branch `main` yang sudah diperbarui:
+Setelah PR perubahan biaya atau rollback lulus CI dan digabungkan, jalankan dari branch `main` yang sudah diperbarui:
 
 ```bash
 git switch main
@@ -149,7 +149,7 @@ docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
 python3 scripts/detect_drift.py
 ```
 
-Perintah `--apply` menolak perubahan bila ada selisih konfigurasi lain, menyimpan snapshot sebelum menerapkan biaya, dan memeriksa kembali running-config. Ia tidak menjalankan `write memory`; file Git tetap menjadi sumber konfigurasi saat lab dibuat ulang. Rute r1 ke loopback r3 diharapkan beralih dari `eth2` ke `eth1` melalui r2 (`10.0.12.2`) setelah OSPF konvergen. Ketiga router tetap harus `HEALTHY`. Jika suatu saat biaya itu dihapus lewat PR lain, perintah yang sama dapat mengembalikan biaya otomatis.
+Perintah `--apply` menolak perubahan bila ada selisih konfigurasi lain, menyimpan snapshot sebelum menerapkan biaya, dan memeriksa kembali running-config. Ia tidak menjalankan `write memory`; file Git tetap menjadi sumber konfigurasi saat lab dibuat ulang. Dengan biaya 30, r1 memilih `eth1` lewat r2. Setelah rollback ke biaya otomatis, r1 diharapkan memilih `eth2` langsung ke r3 lagi. Ketiga router tetap harus `HEALTHY` pada kedua keadaan.
 
 ### Bukti CI menolak konfigurasi yang salah
 
