@@ -78,6 +78,23 @@ python3 scripts/detect_drift.py           # kembali OK
 
 `inject` menjalankan `no network 10.255.0.3/32 area 0` di proses OSPF router `r3`. File `configs/r3.conf` tidak berubah, sehingga selisih antara file Git dan running-config bisa dideteksi. Dua tetangga OSPF tetap bisa Full karena kabel antarrouter tidak diubah; setelah OSPF menyebarkan perubahan, rute menuju loopback `r3` bisa hilang dari `r1` dan `r2`. `restore` mengembalikan network itu pada running-config. Perubahan latihan ini tidak disimpan dengan `write memory`, dan `enforce-startup-config` membuat deployment baru memakai file sumber. Gunakan latihan ini hanya pada lab.
 
+### Latihan: pindah ke jalur cadangan
+
+Sebelum gangguan, `r1` mencapai loopback `r3` langsung lewat `eth2` menuju `10.0.31.1`. Matikan interface `eth2` pada `r1` untuk mensimulasikan putusnya link langsung:
+
+```bash
+docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
+bash scripts/failover_demo.sh down
+sleep 3
+docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
+docker exec clab-netdrift-r1 ping -c 1 -W 2 10.255.0.3
+bash scripts/failover_demo.sh restore
+sleep 45
+docker exec clab-netdrift-r1 vtysh -c 'show ip route 10.255.0.3/32'
+```
+
+Saat link langsung putus dan OSPF selesai menghitung ulang, `r1` harus menggunakan `eth1` menuju `r2` (`10.0.12.2`), lalu `r2` meneruskan paket ke `r3`. Ping seharusnya tetap berhasil. `detect_drift.py` akan melaporkan tetangga OSPF kurang dari dua selama link putus; itu gangguan topologi, bukan perubahan konfigurasi FRR. Selalu jalankan `restore` untuk menyalakan link kembali. Setelah `restore`, OSPF dapat memerlukan sekitar 40 detik untuk membentuk adjacency Full dan kembali memilih jalur langsung lewat `eth2`.
+
 ## Batasan
 
 Ini lab lokal. Pemeriksaan konfigurasi hanya mencakup perintah yang berkaitan dengan IP interface, router ID, dan network OSPF; ia belum menjadi pembanding penuh seluruh konfigurasi FRR. Ping hanya membuktikan konektivitas IPv4 antarloopback pada saat pemeriksaan.
