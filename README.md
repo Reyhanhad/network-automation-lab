@@ -64,7 +64,19 @@ bash scripts/lab.sh down
 
 File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca `show running-config` pada setiap router dan membandingkan alamat interface, router ID, dan network OSPF dengan file tersebut. Skrip juga memeriksa dua tetangga OSPF berstatus Full per router dan ping ke loopback router lain. Exit code `0` berarti semua pemeriksaan lolos; `1` berarti ada drift atau jaringan tidak sehat.
 
-Pada tahap berikutnya kita bisa sengaja menghapus satu network OSPF dari konfigurasi aktif, melihat detektor gagal, lalu memperbaikinya melalui konfigurasi sumber. Jangan jalankan perubahan manual itu pada router produksi.
+### Latihan: buat drift dan pulihkan
+
+Jalankan dari direktori proyek setelah lab hidup:
+
+```bash
+python3 scripts/detect_drift.py           # awal: ketiga router OK
+bash scripts/drift_demo.sh inject         # hapus pengumuman loopback r3 dari running-config
+python3 scripts/detect_drift.py           # kini harus ada FAIL pada r3
+bash scripts/drift_demo.sh restore        # pasang kembali pengumumannya
+python3 scripts/detect_drift.py           # kembali OK
+```
+
+`inject` menjalankan `no network 10.255.0.3/32 area 0` di proses OSPF router `r3`. File `configs/r3.conf` tidak berubah, sehingga selisih antara file Git dan running-config bisa dideteksi. Dua tetangga OSPF tetap bisa Full karena kabel antarrouter tidak diubah; setelah OSPF menyebarkan perubahan, rute menuju loopback `r3` bisa hilang dari `r1` dan `r2`. `restore` mengembalikan network itu pada running-config. Perubahan latihan ini tidak disimpan dengan `write memory`, dan `enforce-startup-config` membuat deployment baru memakai file sumber. Gunakan latihan ini hanya pada lab.
 
 ## Batasan
 
