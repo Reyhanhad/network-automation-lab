@@ -92,6 +92,14 @@ Skrip membaca semua router lebih dulu. Jika satu router tidak bisa dibaca, snaps
 
 Contoh saat latihan drift: jalankan `bash scripts/drift_demo.sh inject`, lalu `python3 scripts/snapshot_configs.py` sebelum `reconcile_ospf.py --apply`. Direktori snapshot yang dicetak bisa dipakai untuk melihat pengumuman OSPF yang hilang setelah router dipulihkan.
 
+Untuk membandingkan semua router dari dua snapshot, berikan nama dua direktori yang dicetak oleh perintah snapshot:
+
+```bash
+python3 scripts/compare_snapshots.py 20261224T062030.300422Z 20261224T062116.594914Z
+```
+
+Pada contoh ini, `r1` dan `r2` ditandai `UNCHANGED`, sementara `r3` ditandai `CHANGED` dan baris `network 10.255.0.3/32 area 0.0.0.0` terlihat hilang. Exit code `0` berarti kedua snapshot identik, `1` berarti ada perbedaan, dan `2` berarti berkas snapshot tidak bisa dibaca. Ganti kedua nama snapshot contoh dengan nama direktori hasil perintah di labmu. Output diff dapat menampilkan isi konfigurasi aktif; simpan secara lokal bila berisi informasi sensitif.
+
 ## Pemeriksaan konfigurasi di CI
 
 Workflow GitHub Actions di `.github/workflows/validate.yml` berjalan pada pull request, push ke `main`, dan pemicu manual. Workflow memakai Python dan PyYAML untuk membaca `topology.clab.yml` serta `configs/*.conf`. Ia memastikan setiap router memakai file startup yang tepat, alamat kedua ujung link berada dalam subnet `/30` yang sama, alamat link dan loopback unik, loopback pasif, router ID OSPF unik, serta network OSPF tepat mencakup subnet interface. Workflow hanya meminta izin baca repository.
