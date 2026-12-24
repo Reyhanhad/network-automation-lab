@@ -86,7 +86,11 @@ python3 -m venv .venv
 .venv/bin/python scripts/validate_configs.py
 ```
 
-CI ini memvalidasi **desired state** di Git. Ia tidak dapat menyimpulkan apakah router yang sedang berjalan memiliki drift, tetangga OSPF Full, atau konektivitas ping; gunakan `python3 scripts/detect_drift.py` saat lab hidup untuk itu. Repo perlu diunggah ke GitHub agar workflow berjalan di GitHub Actions.
+CI ini memvalidasi **desired state** di Git. Ia tidak dapat menyimpulkan apakah router yang sedang berjalan memiliki drift, tetangga OSPF Full, atau konektivitas ping; gunakan `python3 scripts/detect_drift.py` saat lab hidup untuk itu.
+
+### Bukti CI menolak konfigurasi yang salah
+
+Pada [PR latihan #1](https://github.com/Reyhanhad/network-automation-lab/pull/1), network OSPF loopback r3 sengaja diganti sementara menjadi `10.255.0.99/32`, padahal alamat `lo` adalah `10.255.0.3/32`. [Run CI pertama](https://github.com/Reyhanhad/network-automation-lab/actions/runs/51520431739) gagal dan menunjukkan kedua alamat yang tidak cocok. Commit berikutnya memulihkan network yang benar; perubahan salah tidak diterapkan ke router lab. Riwayat PR menunjukkan bahwa pemeriksaan PR dapat menolak konfigurasi keliru sebelum perubahan digabungkan ke `main`.
 
 ### Latihan: buat drift dan pulihkan
 
