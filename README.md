@@ -11,7 +11,7 @@ Satu perubahan manual pada router bisa memutus rute walaupun file konfigurasi di
 | Docker | Menjalankan router sebagai container | Lab bisa dibuat dan dibuang tanpa VM tambahan. |
 | Containerlab | Membuat router dan kabel virtual dari YAML | Topologi mudah dibaca dan diulang. |
 | FRRouting | Menyediakan router dan protokol OSPF | Perilaku routing nyata dalam lab kecil. |
-| Python | Mengambil konfigurasi aktif dan memeriksanya | Pemeriksaan bisa diotomasi dan diberi exit code untuk CI. |
+| Python | Memeriksa konfigurasi sumber dan keadaan router aktif | Pemeriksaan bisa diotomasi dan diberi exit code. |
 | Git | Mencatat konfigurasi yang diinginkan | Setiap perubahan jaringan bisa ditinjau. |
 
 ## Topologi
@@ -73,6 +73,20 @@ File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca 
 | `ERROR` | Skrip tidak berhasil membaca router; status jaringan belum dapat disimpulkan. |
 
 Exit code `0` berarti semuanya `HEALTHY`, `1` berarti ada `DEGRADED`, `DRIFT`, atau `OUTAGE`, dan `2` berarti pemeriksaan gagal membaca setidaknya satu router.
+
+## Pemeriksaan konfigurasi di CI
+
+Workflow GitHub Actions di `.github/workflows/validate.yml` berjalan pada pull request, push ke `main`, dan pemicu manual. Workflow memakai Python dan PyYAML untuk membaca `topology.clab.yml` serta `configs/*.conf`. Ia memastikan setiap router memakai file startup yang tepat, alamat kedua ujung link berada dalam subnet `/30` yang sama, alamat link dan loopback unik, loopback pasif, router ID OSPF unik, serta network OSPF tepat mencakup subnet interface. Workflow hanya meminta izin baca repository.
+
+Jalankan pemeriksaan yang sama secara lokal tanpa menyalakan Docker:
+
+```bash
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements-ci.txt
+.venv/bin/python scripts/validate_configs.py
+```
+
+CI ini memvalidasi **desired state** di Git. Ia tidak dapat menyimpulkan apakah router yang sedang berjalan memiliki drift, tetangga OSPF Full, atau konektivitas ping; gunakan `python3 scripts/detect_drift.py` saat lab hidup untuk itu. Repo perlu diunggah ke GitHub agar workflow berjalan di GitHub Actions.
 
 ### Latihan: buat drift dan pulihkan
 
