@@ -1,0 +1,73 @@
+# Network Automation & Drift Detection Lab
+
+Lab lokal tiga router FRRouting (FRR) yang dijalankan oleh Containerlab. Tujuannya mempraktikkan routing OSPF, menyimpan konfigurasi jaringan sebagai kode, lalu menemukan perubahan konfigurasi yang tidak tercatat di Git.
+
+## Mengapa proyek ini dibuat?
+
+Satu perubahan manual pada router bisa memutus rute walaupun file konfigurasi di repo terlihat benar. Lab ini membedakan **desired state** (file `configs/*.conf`) dari **running state** (konfigurasi router yang sedang aktif), lalu memeriksa apakah jaringan masih bekerja.
+
+| Alat | Peran | Alasan dipakai |
+| --- | --- | --- |
+| Docker | Menjalankan router sebagai container | Lab bisa dibuat dan dibuang tanpa VM tambahan. |
+| Containerlab | Membuat router dan kabel virtual dari YAML | Topologi mudah dibaca dan diulang. |
+| FRRouting | Menyediakan router dan protokol OSPF | Perilaku routing nyata dalam lab kecil. |
+| Python | Mengambil konfigurasi aktif dan memeriksanya | Pemeriksaan bisa diotomasi dan diberi exit code untuk CI. |
+| Git | Mencatat konfigurasi yang diinginkan | Setiap perubahan jaringan bisa ditinjau. |
+
+## Topologi
+
+```text
+                r1 (10.255.0.1/32)
+               /  \
+    10.0.12.0/30    10.0.31.0/30
+             /        \
+ r2 (10.255.0.2/32)---r3 (10.255.0.3/32)
+                  10.0.23.0/30
+```
+
+`eth0` adalah jaringan manajemen milik Containerlab; subnetnya dipilih otomatis agar tidak berbenturan dengan network Docker lain. `eth1` dan `eth2` membentuk link data. Alamat `10.255.0.x/32` adalah loopback untuk menguji rute OSPF. Perintah `ip ospf passive` pada loopback membuat alamat itu diumumkan tanpa mencari tetangga OSPF di sana.
+
+## Menjalankan
+
+Prasyarat: Linux x86_64, Docker aktif, dan akses Docker. Skrip memakai binary Containerlab `0.83.0` dari rilis resmi GitHub yang disimpan secara lokal di `.tools/containerlab` (tidak masuk Git), image runner `python:3.11-slim`, serta FRR `10.7.1`. Unduhan pertama memerlukan internet. Containerlab berjalan sebagai container dengan hak `--privileged` untuk membuat link virtual di host.
+
+Jika `.tools/containerlab` belum ada, unduh dari [rilis resmi v0.83.0](https://github.com/srl-labs/containerlab/releases/tag/v0.83.0) dan ekstrak binary tanpa memasang Containerlab ke sistem:
+
+```bash
+mkdir -p .tools
+curl -fL -o .tools/containerlab_0.83.0_linux_amd64.tar.gz \
+  https://github.com/srl-labs/containerlab/releases/download/v0.83.0/containerlab_0.83.0_Linux_amd64.tar.gz
+tar -xzf .tools/containerlab_0.83.0_linux_amd64.tar.gz -C .tools containerlab
+```
+
+```bash
+cd "/home/kirko/Project Sendiri/projects/network-automation-lab"
+bash scripts/lab.sh up
+bash scripts/lab.sh inspect
+python3 scripts/detect_drift.py
+```
+
+Untuk melihat router secara manual:
+
+```bash
+docker exec clab-netdrift-r1 vtysh -c 'show ip ospf neighbor'
+docker exec clab-netdrift-r1 vtysh -c 'show ip route ospf'
+```
+
+Untuk menghapus **hanya** lab ini:
+
+```bash
+bash scripts/lab.sh down
+```
+
+## Cara memahami drift
+
+File di `configs/` adalah konfigurasi yang disetujui. `detect_drift.py` membaca `show running-config` pada setiap router dan membandingkan alamat interface, router ID, dan network OSPF dengan file tersebut. Skrip juga memeriksa dua tetangga OSPF berstatus Full per router dan ping ke loopback router lain. Exit code `0` berarti semua pemeriksaan lolos; `1` berarti ada drift atau jaringan tidak sehat.
+
+Pada tahap berikutnya kita bisa sengaja menghapus satu network OSPF dari konfigurasi aktif, melihat detektor gagal, lalu memperbaikinya melalui konfigurasi sumber. Jangan jalankan perubahan manual itu pada router produksi.
+
+## Batasan
+
+Ini lab lokal. Pemeriksaan konfigurasi hanya mencakup perintah yang berkaitan dengan IP interface, router ID, dan network OSPF; ia belum menjadi pembanding penuh seluruh konfigurasi FRR. Ping hanya membuktikan konektivitas IPv4 antarloopback pada saat pemeriksaan.
+
+Rujukan: [Containerlab FRR kind](https://containerlab.dev/manual/kinds/frr/), [Containerlab container install](https://containerlab.dev/install/), [FRR OSPF](https://docs.frrouting.org/en/latest/ospfd.html).
