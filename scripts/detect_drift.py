@@ -73,7 +73,7 @@ def relevant(config: str) -> dict[str, set[str]]:
         if section.startswith("interface "):
             selected = {
                 line for line in commands
-                if line.startswith("ip address ") or line == "ip ospf passive"
+                if line.startswith("ip address ") or line == "ip ospf passive" or line.startswith("ip ospf cost ")
             }
             if selected:
                 result[section] = selected
