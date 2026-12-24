@@ -31,6 +31,13 @@ Satu perubahan manual pada router bisa memutus rute walaupun file konfigurasi di
 
 Prasyarat: Linux x86_64, Docker aktif, dan akses Docker. Skrip memakai binary Containerlab `0.83.0` dari rilis resmi GitHub yang disimpan secara lokal di `.tools/containerlab` (tidak masuk Git), image runner `python:3.11-slim`, serta FRR `10.7.1`. Unduhan pertama memerlukan internet. Containerlab berjalan sebagai container dengan hak `--privileged` untuk membuat link virtual di host.
 
+Untuk checkout baru, clone repo dan masuk ke direktorinya. Jika repo sudah ada, cukup masuk ke direktori repo yang ada.
+
+```bash
+git clone https://github.com/Reyhanhad/network-automation-lab.git
+cd network-automation-lab
+```
+
 Jika `.tools/containerlab` belum ada, unduh dari [rilis resmi v0.83.0](https://github.com/srl-labs/containerlab/releases/tag/v0.83.0) dan ekstrak binary tanpa memasang Containerlab ke sistem:
 
 ```bash
@@ -41,7 +48,6 @@ tar -xzf .tools/containerlab_0.83.0_linux_amd64.tar.gz -C .tools containerlab
 ```
 
 ```bash
-cd "/home/kirko/Project Sendiri/projects/network-automation-lab"
 bash scripts/lab.sh up
 bash scripts/lab.sh inspect
 python3 scripts/detect_drift.py
@@ -87,6 +93,24 @@ python3 -m venv .venv
 ```
 
 CI ini memvalidasi **desired state** di Git. Ia tidak dapat menyimpulkan apakah router yang sedang berjalan memiliki drift, tetangga OSPF Full, atau konektivitas ping; gunakan `python3 scripts/detect_drift.py` saat lab hidup untuk itu.
+
+### Mengusulkan perubahan lewat pull request
+
+Branch `main` menerima perubahan melalui pull request (PR) dengan pemeriksaan `validate` yang lulus. Contohnya, setelah mengubah dokumentasi atau konfigurasi lab:
+
+```bash
+git switch main
+git pull --ff-only origin main
+git switch -c docs/perjelas-panduan
+# Edit file yang ingin diubah, lalu lihat perbedaannya.
+git diff
+git add README.md
+git commit -m "Perjelas panduan lab"
+git push -u origin docs/perjelas-panduan
+gh pr create --base main --head docs/perjelas-panduan --fill
+```
+
+`git` menyimpan dan mengirim commit; `gh` adalah GitHub CLI yang membuat PR. Ganti nama branch, file pada `git add`, dan pesan commit sesuai perubahan sebenarnya. Perintah `gh pr create --fill` membutuhkan setidaknya satu commit di branch yang belum ada di `main`; branch kosong tidak bisa dijadikan PR. Setelah pemeriksaan `validate` hijau, PR dapat ditinjau dan digabungkan. Jika pemeriksaan gagal, perbaiki file di branch yang sama, commit, lalu push lagi.
 
 ### Bukti CI menolak konfigurasi yang salah
 
